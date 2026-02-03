@@ -1,0 +1,17 @@
+# Bỏ qua thư mục môi trường ảo (QUAN TRỌNG NHẤT)
+venv/
+env/
+.env
+
+# Bỏ qua các file biên dịch rác của Python
+__pycache__/
+*.pyc
+
+# Bỏ qua database (thường không up file này lên git)
+db.sqlite3
+
+# Bỏ qua file cấu hình riêng của VS Code
+.vscode/
+
+# Bỏ qua file media (ảnh upload lên khi chạy thử)
+media/
