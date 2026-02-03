@@ -1,0 +1,46 @@
+{% extends 'stations/base.html' %}
+
+{% block title %}Chi tiết: {{ tram.ten_tram }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <a href="{% url 'index' %}" class="text-decoration-none text-secondary mb-3 d-block">
+        <i class="bi bi-arrow-left"></i> Quay lại bản đồ
+    </a>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card shadow border-0 p-4 h-100">
+                <h2 class="text-primary fw-bold">{{ tram.ten_tram }}</h2>
+                <hr>
+                <p class="fs-5"><i class="bi bi-geo-alt-fill text-danger"></i> <b>Địa chỉ:</b> {{ tram.dia_chi }}</p>
+                <p><i class="bi bi-clock"></i> <b>Cập nhật lần cuối:</b> {{ tram.ngay_cap_nhat|date:"H:i d/m/Y" }}</p>
+                
+                <div class="alert alert-info mt-3">
+                    <i class="bi bi-info-circle-fill"></i> Tọa độ GPS: <b>{{ tram.vi_do|floatformat:6 }}, {{ tram.kinh_do|floatformat:6 }}</b>
+                </div>
+
+                <a href="https://www.google.com/maps/search/?api=1&query={{ tram.vi_do }},{{ tram.kinh_do }}" 
+                   target="_blank" class="btn btn-lg btn-success mt-auto w-100">
+                   <i class="bi bi-send-fill"></i> Chỉ đường trên Google Maps
+                </a>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            {% if tram.hinh_anh %}
+                <div class="card shadow border-0 h-100">
+                    <img src="{{ tram.hinh_anh.url }}" class="card-img-top h-100" style="object-fit: cover; min-height: 300px;" alt="{{ tram.ten_tram }}">
+                </div>
+            {% else %}
+                <div class="card bg-light border-0 h-100 d-flex align-items-center justify-content-center text-muted" style="min-height: 300px;">
+                    <div class="text-center">
+                        <i class="bi bi-image" style="font-size: 4rem;"></i>
+                        <p>Chưa có hình ảnh</p>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

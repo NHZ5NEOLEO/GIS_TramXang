@@ -1,0 +1,38 @@
+{% extends 'stations/base.html' %}
+
+{% block title %}Đăng nhập hệ thống{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-5">
+    <div class="col-md-4">
+        <div class="card shadow-lg border-0">
+            <div class="card-header bg-primary text-white text-center py-3">
+                <h4 class="mb-0 fw-bold">ĐĂNG NHẬP</h4>
+            </div>
+            <div class="card-body p-4">
+                <form method="post">
+                    {% csrf_token %}
+                    
+                    {% if form.errors %}
+                        <div class="alert alert-danger py-2 small">Tên đăng nhập hoặc mật khẩu không đúng!</div>
+                    {% endif %}
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Tên đăng nhập</label>
+                        <input type="text" name="username" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Mật khẩu</label>
+                        <input type="password" name="password" class="form-control" required>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 py-2">Đăng Nhập</button>
+                </form>
+            </div>
+            <div class="card-footer text-center bg-white py-3">
+                <small>Chưa có tài khoản? <a href="{% url 'register' %}" class="fw-bold">Đăng ký ngay</a></small>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

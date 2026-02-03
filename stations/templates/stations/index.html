@@ -1,0 +1,190 @@
+{% extends 'stations/base.html' %}
+{% load static %}
+
+{% block title %}Trang chủ - Bản đồ Trạm Xăng{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+    <div class="col-lg-4 col-md-5">
+        <div class="card h-100 border-0 shadow-sm">
+            <div class="p-3 border-bottom bg-white">
+                <h5 class="fw-bold mb-3">
+                    Tìm kiếm <span class="badge bg-primary rounded-pill" id="totalCount">{{ ds_tram|length }}</span>
+                </h5>
+                <input type="text" id="searchInput" onkeyup="filterStations()" class="form-control bg-light" placeholder="Nhập tên trạm, địa chỉ...">
+            </div>
+
+            <div class="list-scroll p-2" id="stationList" style="height: 75vh; overflow-y: auto;">
+                {% for tram in ds_tram %}
+                <div class="card mb-2 station-card border-0 shadow-sm hover-effect">
+                    <div class="card-body">
+                        <h6 class="fw-bold text-primary search-name">{{ tram.ten_tram }}</h6>
+                        <p class="small text-muted search-addr mb-2"><i class="bi bi-geo-alt"></i> {{ tram.dia_chi }}</p>
+                        
+                        <div class="d-flex justify-content-between mt-2">
+                            <a href="{% url 'chi_tiet' tram.id %}" class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-info-circle"></i> Chi tiết
+                            </a>
+                            
+                            <button onclick="dan_duong({{ tram.vi_do }}, {{ tram.kinh_do }})" 
+                                    class="btn btn-sm btn-primary border-0">
+                               <i class="bi bi-send"></i> Đi ngay
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <p class="text-center mt-4">Chưa có dữ liệu trạm xăng.</p>
+                {% endfor %}
+                
+                <p id="noResult" class="text-center mt-4 text-muted" style="display: none;">Không tìm thấy kết quả phù hợp.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8 col-md-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body p-0 position-relative">
+                <div id="map" style="height: 100%; min-height: 80vh; width: 100%; border-radius: 5px;"></div>
+                
+                <div id="map-loading" class="position-absolute top-50 start-50 translate-middle text-center bg-white p-3 rounded shadow" style="z-index: 1000; display: none;">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <div class="mt-2">Đang tìm vị trí...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ ds_tram_json|json_script:"tram-data-json" }}
+
+<script>
+    // Khai báo biến toàn cục để dùng chung
+    var map = null;
+    var userMarker = null;
+    var currentRouting = null;
+
+    document.addEventListener('DOMContentLoaded', function() {
+        // 1. KHỞI TẠO BẢN ĐỒ
+        // Tọa độ trung tâm mặc định (VD: TP.HCM), zoom level 13
+        map = L.map('map').setView([10.762622, 106.660172], 13);
+
+        // Thêm lớp nền OpenStreetMap
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        // 2. VẼ MARKER TỪ DỮ LIỆU DJANGO
+        // Lấy dữ liệu từ thẻ script ID "tram-data-json"
+        var dataScript = document.getElementById('tram-data-json');
+        if (dataScript) {
+            var stations = JSON.parse(dataScript.textContent);
+            
+            stations.forEach(function(tram) {
+                // Tạo Marker
+                var marker = L.marker([tram.vi_do, tram.kinh_do]).addTo(map);
+                
+                // Tạo Popup nội dung
+                var popupContent = `
+                    <div style="min-width: 200px">
+                        <h6 class="fw-bold text-primary">${tram.ten_tram}</h6>
+                        <p class="mb-2 small">${tram.dia_chi}</p>
+                        <a href="/chi-tiet/${tram.id}/" class="btn btn-sm btn-outline-primary w-100">Xem chi tiết</a>
+                    </div>
+                `;
+                marker.bindPopup(popupContent);
+            });
+        }
+    });
+
+    // 3. HÀM DẪN ĐƯỜNG (Logic mới)
+    function dan_duong(destLat, destLng) {
+        if (!map) return;
+
+        // Hiển thị loading
+        document.getElementById('map-loading').style.display = 'block';
+
+        // A. Bay tới đích trước
+        map.flyTo([destLat, destLng], 14);
+
+        // B. Hỏi vị trí người dùng
+        map.locate({setView: false, maxZoom: 16, enableHighAccuracy: true});
+
+        // C. Xử lý khi tìm thấy vị trí
+        map.off('locationfound'); // Xóa sự kiện cũ tránh lặp
+        map.on('locationfound', function(e) {
+            document.getElementById('map-loading').style.display = 'none';
+            var userLat = e.latlng.lat;
+            var userLng = e.latlng.lng;
+
+            // Xóa đường vẽ cũ & marker cũ
+            if (currentRouting) { map.removeControl(currentRouting); }
+            if (userMarker) { map.removeLayer(userMarker); }
+
+            // Marker người dùng
+            userMarker = L.marker([userLat, userLng], {
+                icon: L.divIcon({
+                    className: 'user-pos',
+                    html: '<div style="background:blue; width:12px; height:12px; border-radius:50%; border:2px solid white;"></div>'
+                })
+            }).addTo(map).bindPopup("Vị trí của bạn").openPopup();
+
+            // Vẽ đường đi bằng Leaflet Routing Machine
+            currentRouting = L.Routing.control({
+                waypoints: [
+                    L.latLng(userLat, userLng),
+                    L.latLng(destLat, destLng)
+                ],
+                lineOptions: {
+                    styles: [{color: '#0d6efd', opacity: 0.8, weight: 6}]
+                },
+                createMarker: function() { return null; }, // Không tạo marker phụ
+                addWaypoints: false,
+                draggableWaypoints: false,
+                fitSelectedRoutes: true,
+                show: false // Ẩn bảng hướng dẫn chữ
+            }).addTo(map);
+        });
+
+        // D. Xử lý khi lỗi GPS
+        map.off('locationerror');
+        map.on('locationerror', function(e) {
+            document.getElementById('map-loading').style.display = 'none';
+            alert("Không thể lấy vị trí của bạn. Vui lòng bật GPS và cho phép trình duyệt truy cập.");
+        });
+    }
+
+    // 4. HÀM TÌM KIẾM (Logic cũ của bạn - Giữ nguyên vì đã tốt)
+    function filterStations() {
+        var input = document.getElementById("searchInput");
+        var filter = input.value.toUpperCase();
+        var cards = document.getElementsByClassName("station-card");
+        var count = 0;
+        var noResultMsg = document.getElementById("noResult");
+
+        for (var i = 0; i < cards.length; i++) {
+            var name = cards[i].querySelector(".search-name").innerText;
+            var addr = cards[i].querySelector(".search-addr").innerText;
+            if (name.toUpperCase().indexOf(filter) > -1 || addr.toUpperCase().indexOf(filter) > -1) {
+                cards[i].style.display = "";
+                count++;
+            } else {
+                cards[i].style.display = "none";
+            }
+        }
+        document.getElementById("totalCount").innerText = count;
+        if(noResultMsg) noResultMsg.style.display = (count === 0) ? "block" : "none";
+    }
+</script>
+
+<style>
+    .hover-effect:hover {
+        background-color: #f8f9fa;
+        transform: translateY(-2px);
+        transition: all 0.2s;
+        cursor: pointer;
+    }
+</style>
+{% endblock %}
